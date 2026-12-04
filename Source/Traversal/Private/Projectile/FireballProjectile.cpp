@@ -34,13 +34,28 @@ AFireballProjectile::AFireballProjectile()
 	ProjectileMovementComponent->ProjectileGravityScale = 0.0f;
 	ProjectileMovementComponent->bShouldBounce = false;
 	CollisionComponent->OnComponentHit.AddDynamic(this, &AFireballProjectile::OnProjectileHit);
+
+	FireballVFX = CreateDefaultSubobject<UNiagaraComponent>(TEXT("FireballVFX"));
+	FireballVFX->SetupAttachment(RootComponent);
+	FireballVFX->SetRelativeScale3D(Scale);
+	if (FireballSystem)
+	{
+		FireballVFX->SetAsset(FireballSystem);
+		FireballVFX->Activate(true);
+	}
+	FireballLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("FireballLight"));
+	FireballLight->SetupAttachment(RootComponent);
+	FireballLight->SetLightColor(Color);
+	FireballLight->SetIntensity(Intensity);
+	FireballLight->SetAttenuationRadius(Radius);
+
 }
 
 // Called when the game starts or when spawned
 void AFireballProjectile::BeginPlay()
 {
 	Super::BeginPlay();
-	
+
 }
 
 void AFireballProjectile::OnProjectileHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, FVector NormalImpulse, const FHitResult& Hit) {
@@ -61,7 +76,7 @@ void AFireballProjectile::OnProjectileHit(UPrimitiveComponent* HitComponent, AAc
 
 		ABaseEnemy* TargetEnemy = Cast<ABaseEnemy>(OtherActor);
 			if (!TargetEnemy || TargetEnemy->IsDead()) {
-				Destroy();
+				FinishProjectile();
 				return;
 			}
 
@@ -131,7 +146,12 @@ void AFireballProjectile::OnProjectileHit(UPrimitiveComponent* HitComponent, AAc
 	else {
 		UE_LOG(LogTemp, Error, TEXT("[FireballProjectile] Tatrget or Source does not implement AbilityInterface"));
 	}
-	Destroy();
+	if (FireballVFX)
+	{
+		FireballVFX->Deactivate();
+		FireballVFX->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+	}
+	FinishProjectile();
 }
 
 void AFireballProjectile::InitializeProjectile(float InDamage, float InSpeed, float InLIfetime, TSubclassOf<UGameplayEffect> InDamageEffect, TSubclassOf<UGameplayEffect> InBurnbuildupEffect, TSubclassOf<UGameplayEffect> InBuildupDecayEffect) {
@@ -148,4 +168,19 @@ void AFireballProjectile::InitializeProjectile(float InDamage, float InSpeed, fl
 	SetLifeSpan(InLIfetime);
 }
 
+void AFireballProjectile::FinishProjectile(){
+	SetActorEnableCollision(false);
+	if (ProjectileMovementComponent){
+		ProjectileMovementComponent->StopMovementImmediately();
+	}
+
+	if (CollisionComponent) {
+		CollisionComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+	
+	if (FireballVFX){
+		FireballVFX->Deactivate(); 
+	}
+	SetLifeSpan(VFXLingerTime); 
+}
 

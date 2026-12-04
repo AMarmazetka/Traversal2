@@ -4,6 +4,9 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
+#include "Components/PointLightComponent.h"
 #include "FireballProjectile.generated.h"
 
 
@@ -26,13 +29,34 @@ protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fireball")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fireball")
 	TObjectPtr<UProjectileMovementComponent> ProjectileMovementComponent;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fireball")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fireball")
 	TObjectPtr <USphereComponent> CollisionComponent;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX")
+	TObjectPtr<UNiagaraComponent> FireballVFX;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VFX")
+	TObjectPtr<UNiagaraSystem> FireballSystem;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX")
+	TObjectPtr<UPointLightComponent> FireballLight;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX")
+	FLinearColor Color = FLinearColor(1.0f, 0.25f, 0.05f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX")
+	float Intensity = 5000.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX")
+	float Radius = 500.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX")
+	FVector Scale = FVector(0.5f);
+	UPROPERTY(EditDefaultsOnly, Category = "VFX")
+	float VFXLingerTime = 4.0f;
+
+
+	
 
 	UFUNCTION()
 	void OnProjectileHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, FVector NormalImpulse, const FHitResult& Hit);
+
+	void FinishProjectile();
 
 
 protected:
