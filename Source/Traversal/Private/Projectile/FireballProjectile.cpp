@@ -6,6 +6,8 @@
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "AbilitySystemInterface.h"
 #include "BaseEnemy.h"
+#include "NiagaraFunctionLibrary.h"
+#include "Components/PointLightComponent.h"
 #include "StatusEffectComponent.h"
 #include "AbilitySystemComponent.h"
 #include "AtackGameplayTags.h"
@@ -15,7 +17,8 @@
 AFireballProjectile::AFireballProjectile()
 {
  	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 
 	CollisionComponent = CreateDefaultSubobject<USphereComponent>(TEXT("CollisisonComponent"));
 	ProjectileMovementComponent = CreateDefaultSubobject<UProjectileMovementComponent>(TEXT("ProjectileComponent"));
@@ -55,7 +58,7 @@ AFireballProjectile::AFireballProjectile()
 void AFireballProjectile::BeginPlay()
 {
 	Super::BeginPlay();
-
+	FireballLight = FindComponentByClass<UPointLightComponent>();
 }
 
 void AFireballProjectile::OnProjectileHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComponent, FVector NormalImpulse, const FHitResult& Hit) {
@@ -63,12 +66,26 @@ void AFireballProjectile::OnProjectileHit(UPrimitiveComponent* HitComponent, AAc
 		return;
 	}
 	bHasHit = true;
-	if (!OtherActor || OtherActor == GetOwner()) {
-		UE_LOG(LogTemp, Warning, TEXT("[FireballProjectile] Hit: %s"), *GetNameSafe(OtherActor));
-		Destroy();
+
+	if (OtherActor == GetOwner() || (OtherActor && OtherActor->IsA(AFireballProjectile::StaticClass()))){
 		return;
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[FireballProjectile] Hit: %s"), *GetNameSafe(OtherActor));
+
+	if (ImpactVFX){
+		FVector ImpactLoc = GetActorLocation();
+		if (!Hit.ImpactPoint.IsNearlyZero()){
+			ImpactLoc = FVector(Hit.ImpactPoint);
+		}
+		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), ImpactVFX, ImpactLoc, FRotator::ZeroRotator, FVector(1.f), true, true);
+		UE_LOG(LogTemp, Error, TEXT("Spawn HitEffect"));
+	}
+
+	if (!OtherActor){
+		FinishProjectile();
+		return;
+	}
+
 	IAbilitySystemInterface* SourceASI = Cast<IAbilitySystemInterface>(GetOwner());
 	IAbilitySystemInterface* TargetASI = Cast<IAbilitySystemInterface>(OtherActor);
 
@@ -146,11 +163,6 @@ void AFireballProjectile::OnProjectileHit(UPrimitiveComponent* HitComponent, AAc
 	else {
 		UE_LOG(LogTemp, Error, TEXT("[FireballProjectile] Tatrget or Source does not implement AbilityInterface"));
 	}
-	if (FireballVFX)
-	{
-		FireballVFX->Deactivate();
-		FireballVFX->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
-	}
 	FinishProjectile();
 }
 
@@ -181,6 +193,27 @@ void AFireballProjectile::FinishProjectile(){
 	if (FireballVFX){
 		FireballVFX->Deactivate(); 
 	}
+	if (FireballLight) {
+		LightStartIntensity = FireballLight->Intensity;
+		LightFadeElapsed = 0.f;
+		bLightFading = true;
+		SetActorTickEnabled(true);
+	}
 	SetLifeSpan(VFXLingerTime); 
 }
 
+
+void AFireballProjectile::Tick(float DeltaTime){
+	Super::Tick(DeltaTime);
+	if (!bLightFading || !FireballLight) {
+		return;
+	}
+	LightFadeElapsed = LightFadeElapsed + DeltaTime;
+	const float Alpha = FMath::Clamp(LightFadeElapsed / LightFadeTime, 0.f, 1.f);
+	FireballLight->SetIntensity(LightStartIntensity * FMath::Square(1.f - Alpha));
+	if (Alpha >= 1.f) {
+		FireballLight->SetVisibility(false);
+		bLightFading = false;
+		SetActorTickEnabled(false);
+	}
+}

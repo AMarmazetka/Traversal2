@@ -49,7 +49,15 @@ protected:
 	FVector Scale = FVector(0.5f);
 	UPROPERTY(EditDefaultsOnly, Category = "VFX")
 	float VFXLingerTime = 4.0f;
+	UPROPERTY(EditDefaultsOnly, Category = "VFX")
+	float LightFadeTime = 1.0f;
 
+	UPROPERTY(EditDefaultsOnly, Category = "VFX")
+	TObjectPtr<UNiagaraSystem> ImpactVFX = nullptr;
+
+
+
+	virtual void Tick(float DeltaTime) override;
 
 	
 
@@ -61,6 +69,9 @@ protected:
 
 protected:
 	float Damage = 0.0f;
+	bool bLightFading = false;
+	float LightFadeElapsed = 0.f;
+	float LightStartIntensity = 0.f;
 
 private:
 	TSubclassOf<UGameplayEffect> DamageEffect;
